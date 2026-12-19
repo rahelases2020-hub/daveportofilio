@@ -54,3 +54,49 @@ if ("IntersectionObserver" in window) {
       revealObserver.observe(element);
     });
 }
+
+const heroVideo = document.querySelector(".hero-video");
+if (heroVideo) {
+  const markReady = () => heroVideo.classList.add("is-ready");
+  if (heroVideo.readyState >= 3) markReady();
+  else heroVideo.addEventListener("canplay", markReady, { once: true });
+}
+
+const fillHeading = document.querySelector(".fill-words");
+if (fillHeading) {
+  const wrapWords = (node) => {
+    [...node.childNodes].forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const frag = document.createDocumentFragment();
+        child.textContent.split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) frag.append(part);
+          else {
+            const word = document.createElement("span");
+            word.className = "w";
+            word.textContent = part;
+            frag.append(word);
+          }
+        });
+        child.replaceWith(frag);
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        wrapWords(child);
+      }
+    });
+  };
+  wrapWords(fillHeading);
+  const words = [...fillHeading.querySelectorAll(".w")];
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const rect = fillHeading.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const progress = Math.min(1, Math.max(0, (vh * 0.85 - rect.top) / (vh * 0.5 + rect.height)));
+    const lit = Math.round(progress * words.length);
+    words.forEach((word, i) => word.classList.toggle("on", i < lit));
+  };
+  window.addEventListener("scroll", () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  update();
+}
