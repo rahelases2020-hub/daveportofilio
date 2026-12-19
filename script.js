@@ -77,10 +77,12 @@ function elevation(p) {
     const fh = Math.min(16, 140 / (p.n + (p.t ? 0.6 : 0)));
     const w = p.n > 6 ? 92 : 120, x = (W - w) / 2;
     const top = ground - p.n * fh;
+    const g0 = parts.length;
     parts.push(`<rect class="mass" x="${x}" y="${top}" width="${w}" height="${p.n * fh}"/>`);
     for (let i = 1; i < p.n; i++) line(x, ground - i * fh, x + w, ground - i * fh, "fl");
     [x + w * 0.25, x + w * 0.5, x + w * 0.75].forEach((cx) => line(cx, top, cx, ground, "col"));
     if (p.t) parts.push(`<rect class="mass" x="${x + w * 0.3}" y="${top - fh * 0.6}" width="${w * 0.4}" height="${fh * 0.6}"/>`);
+    parts.splice(g0, parts.length - g0, `<g class="rise">${parts.slice(g0).join("")}</g>`);
     for (let i = 0; i < (p.b || 0); i++) parts.push(`<rect class="base" x="${x - 6}" y="${ground + i * 14}" width="${w + 12}" height="14"/>`);
     const fy = ground + (p.b || 0) * 14;
     parts.push(`<rect class="${p.mat ? "matf" : "fdn"}" x="${x - 14}" y="${fy}" width="${w + 28}" height="${p.mat ? 7 : 4}"/>`);
@@ -109,6 +111,7 @@ function elevation(p) {
     parts.push(`<text class="toolsub" x="${W / 2}" y="${H / 2 + 24}">FOLDER → GITHUB IN ONE CLICK</text>`);
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="RepoSnap">${parts.join("")}</svg>`;
   }
+  if (p.kind !== "tower") parts.splice(1, parts.length - 1, `<g class="rise">${parts.slice(1).join("")}</g>`);
   if (p.kind !== "slab") line(0, ground, W, ground, "gl");
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Elevation diagram, ${p.code}">${parts.join("")}</svg>`;
 }
@@ -117,19 +120,27 @@ const grid = document.querySelector("#project-grid");
 const dialog = document.querySelector("#project-dialog");
 if (grid) {
   grid.innerHTML = PROJECTS.map((p, i) => `
-    <article class="project-card spec-card" data-category="${p.cats.join(" ")}">
+    <article class="project-card spec-card${i === 0 ? " is-featured" : ""}" data-category="${p.cats.join(" ")}">
       <button class="spec-open" type="button" data-id="${p.id}" aria-haspopup="dialog" aria-label="Open details: ${p.title}, ${p.code}">
         <span class="project-number">${String(i + 1).padStart(2, "0")} — ${p.code}</span>
         <span class="spec-status">${p.status}</span>
         <span class="spec-figure">${elevation(p)}</span>
         <span class="spec-meta">
-          <span><strong>${p.title}</strong><em>${p.place}</em></span>
+          <span>${i === 0 ? '<span class="feat-kicker">Featured project</span>' : ""}<strong>${p.title}</strong><em>${p.place}</em></span>
           <span class="spec-year">${p.year || ""}</span>
+          ${i === 0 ? `<span class="feat-stats">${p.specs.slice(1, 4).map(([k, v]) => `<span><b>${v.replace(" at foundation", "").replace(" (net)", "")}</b><small>${k}</small></span>`).join("")}</span><span class="feat-cta">Open the full spec sheet <span aria-hidden="true">↗</span></span>` : ""}
         </span>
       </button>
     </article>`).join("");
 
   const cards = [...grid.querySelectorAll(".project-card")];
+  if ("IntersectionObserver" in window) {
+    grid.classList.add("will-rise");
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (en.isIntersecting) { en.target.classList.add("in-view"); io.unobserve(en.target); }
+    }), { threshold: 0.35 });
+    cards.forEach((c) => io.observe(c));
+  }
   document.querySelectorAll(".filter-button").forEach((button, _, all) => {
     button.addEventListener("click", () => {
       const f = button.dataset.filter;
@@ -221,4 +232,18 @@ if (fillHeading) {
     if (!ticking) { ticking = true; requestAnimationFrame(update); }
   }, { passive: true });
   update();
+}
+
+const counters = document.querySelectorAll("[data-count]");
+if (counters.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  counters.forEach((el) => {
+    const end = Number(el.dataset.count), start = performance.now() + 700, dur = 1600;
+    el.textContent = "0";
+    const tick = (now) => {
+      const t = Math.min(1, Math.max(0, (now - start) / dur));
+      el.textContent = Math.round(end * (1 - Math.pow(1 - t, 3))).toLocaleString("en-US");
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
